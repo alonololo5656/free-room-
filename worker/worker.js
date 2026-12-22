@@ -1,8 +1,8 @@
 // Telegram bot for the site owner, on Cloudflare Workers (see README → "בוט בטלגרם").
-// - Answers fixed commands (/online, /today, /tomorrow, /cancel <name>), only to the owner.
+// - Answers fixed commands (/online, /today, /tomorrow, /cancel <name>, /teacher <name>), only to the owner.
 // - Every 15 minutes it enforces the claim limit and messages you about anything unusual.
 // Secrets (wrangler secret put): TELEGRAM_TOKEN, OWNER_CHAT_ID, WEBHOOK_SECRET, FIREBASE_SA
-import { MAX_PER_DAY, flatten, overLimit, suspiciousNames } from '../bot.mjs';
+import { MAX_PER_DAY, flatten, overLimit, suspiciousNames, findTeachers, teacherInfo } from '../bot.mjs';
 
 const DB_URL = 'https://free-room-4c651-default-rtdb.europe-west1.firebasedatabase.app';
 const SITE = 'https://alonololo5656.github.io/free-room-';
@@ -51,7 +51,19 @@ const COMMANDS = [
   ['today', 'כל התפיסות של היום'],
   ['tomorrow', 'כל התפיסות של מחר'],
   ['cancel', 'ביטול תפיסות של שם, למשל: /cancel דני'],
+  ['teacher', 'מה מורה מלמד/ת ואיפה עכשיו, למשל: /teacher כהן'],
 ];
+const nowHM = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
+
+async function teacher(name) {
+  if (!name) return 'צריך לכתוב שם, למשל: /teacher כהן';
+  const data = await timetable();
+  const hits = findTeachers(data, name);
+  if (!hits.length) return `לא מצאתי מורה בשם "${name}".`;
+  if (hits.length > 1) return `מצאתי ${hits.length} מורים, איזה מהם?\n` +
+    hits.slice(0, 15).map(n => `/teacher ${n}`).join('\n') + (hits.length > 15 ? '\n…' : '');
+  return teacherInfo(data, hits[0], today(), nowHM());
+}
 const HELP = 'מה אפשר לבקש:\n' + COMMANDS.map(([c, d]) => `/${c} – ${d}`).join('\n');
 
 async function online(env) {
@@ -88,6 +100,7 @@ export async function handle(env, text) {
   if (cmd === 'today') return claimsOf(env, today());
   if (cmd === 'tomorrow') return claimsOf(env, tomorrow());
   if (cmd === 'cancel') return cancel(env, arg.trim());
+  if (cmd === 'teacher') return teacher(arg.trim());
   return HELP;
 }
 
