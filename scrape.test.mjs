@@ -48,4 +48,13 @@ assert.deepEqual(d.days[a[0].date].hours['1'].teachers, {
   // 'ושדי סיוון' has a lesson in c but it is cancelled in b, so she is not listed
 });
 assert.deepEqual(d.days[a[1].date].hours['1'].teachers, {});
+
+// subjects: from regular lessons only (the room in parentheses is dropped); a cancelled lesson still counts
+assert.deepEqual(d.subjects, {
+  'גבאי (רפואה) אור': ['פיזיקה'],
+  'ושדי סיוון': ['מתמטיקה'],
+  'ניסן שרון': ['חינוך גופני'],
+  x: ['מתמטיקה'],
+  // 'טובי שושה' only appears as a substitute, so no subject is known
+});
 console.log('ok');

@@ -1,5 +1,6 @@
 // Reads every class's "מערכת ושינויים" table from Blich's public Shahaf site
-// and writes data.json: which rooms are busy at each day/hour, and which teacher is in which room.
+// and writes data.json: which rooms are busy at each day/hour, which teacher is in which room,
+// and which subjects each teacher teaches.
 // No dependencies (Node 18+).
 import { writeFileSync } from 'node:fs';
 
@@ -106,8 +107,21 @@ export function teachersOf(item, rooms = new Set()) {
   return { present: present.filter(([n]) => n), absent: absent.filter(Boolean) };
 }
 
+// The subject of a regular lesson: its first line without the "(room)" at the end.
+//   "פיזיקה  (ט1 104)\nשטיינברוך אפרים" -> "פיזיקה";  "חינוך גופני\nריקנטי נועה" -> "חינוך גופני"
+export function subjectOf(item) {
+  if (item.kind !== 'Lesson') return null;
+  return clean(item.text.split('\n')[0].replace(/\s*\([^)]*\)\s*$/, ''));
+}
+
 export function build(pages) {
   const cells = pages.flat();
+  // subjects: { teacher: [subjects] } from the regular timetable of both weeks (a cancelled lesson still counts)
+  const subjects = {};
+  for (const c of cells) for (const i of c.items) {
+    const s = subjectOf(i), t = teachersOf(i).present[0]?.[0];
+    if (s && t) (subjects[t] ??= new Set()).add(s);
+  }
   // the room list = every room a regular lesson uses; exam/event text only counts if it names one of these
   const rooms = new Set(cells.flatMap((c) => c.items.filter((i) => i.kind === 'Lesson' && i.room).map((i) => i.room)));
   const days = {};
@@ -136,7 +150,9 @@ export function build(pages) {
       h.teachers = Object.fromEntries(Object.entries(teachers).sort(([a], [b]) => a.localeCompare(b, 'he')));
       delete h.lessons; delete h.fills; delete h.cancelled;
     }
-  return { updated: new Date().toISOString(), rooms: [...rooms].sort(), days };
+  const bySubject = Object.entries(subjects).sort(([a], [b]) => a.localeCompare(b, 'he'))
+    .map(([t, s]) => [t, [...s].sort((a, b) => a.localeCompare(b, 'he'))]);
+  return { updated: new Date().toISOString(), rooms: [...rooms].sort(), subjects: Object.fromEntries(bySubject), days };
 }
 
 async function main() {

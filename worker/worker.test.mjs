@@ -16,7 +16,8 @@ globalThis.fetch = async (url, opts = {}) => {
     assert.ok(ok, 'service-account JWT signature must verify');
     return Response.json({ access_token: 'admin', expires_in: 3600 });
   }
-  if (String(url).includes('data.json')) return Response.json({ updated: new Date().toISOString(), days: { '2999-01-01': {} } });
+  if (String(url).includes('data.json')) return Response.json({ updated: new Date().toISOString(),
+    subjects: { 'ושדי סיוון': ['מתמטיקה'], 'כהן מירב': ['ערבית'], 'כהן דנה': ['אנגלית'] }, days: { '2999-01-01': {} } });
   if (String(url).includes('/claims/2999-01-01.json')) return Response.json([null, { a: { by: 'x', id: 'u', at: 1 }, b: { by: 'x', id: 'u', at: 2 }, c: { by: 'x', id: 'u', at: 3 } }]);
   if (String(url).includes('firebasedatabase')) return Response.json(null);
   return Response.json({ ok: true });
@@ -42,6 +43,10 @@ assert.match(await reply('/cancel'), /צריך לכתוב שם/);
 assert.match(await reply('/cancel x'), /בוטלו 3 תפיסות של "x"/);
 assert.equal(calls.filter(c => c.opts.method === 'DELETE').length, 3);
 assert.match(await reply('/cancel מישהו'), /לא מצאתי/);
+assert.match(await reply('/teacher'), /צריך לכתוב שם/);
+assert.match(await reply('/teacher סיוון'), /ושדי סיוון\n📚 מלמד\/ת: מתמטיקה/);
+assert.match(await reply('/teacher כהן'), /מצאתי 2 מורים[\s\S]*\/teacher כהן דנה\n\/teacher כהן מירב/);
+assert.match(await reply('/teacher זזז'), /לא מצאתי מורה/);
 
 // watchdog: 3 claims by one device -> the latest one is deleted with the admin token, owner is told
 calls.length = 0;
